@@ -1,0 +1,16 @@
+{
+  "appId": "com.bonzz.blendermobile",
+  "appName": "BlenBonz",
+  "webDir": "dist",
+  "backgroundColor": "#EAF1FF",
+  "android": {
+    "backgroundColor": "#EAF1FF",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "LIGHT",
+      "backgroundColor": "#2557d6"
+    }
+  }
+}

@@ -1,0 +1,80 @@
+{
+ "duration": 103.47,
+ "steps": [
+  {
+   "t": 0.0,
+   "title": "Buka aplikasi & buat file",
+   "text": "Di layar awal pilih template New File → General. Tombol Video Tutorial ada di sini kapan pun kamu butuh."
+  },
+  {
+   "t": 6.0,
+   "title": "Layar otomatis horizontal",
+   "text": "Begitu masuk editor, layar berputar sendiri ke mode horizontal. Kembali ke Home, layar bebas lagi."
+  },
+  {
+   "t": 10.47,
+   "title": "Kenali tampilan editor",
+   "text": "Top bar & Workspace di atas, Toolbar di kiri, 3D Viewport di tengah, Outliner & Properties di kanan, Timeline di bawah. Garis pemisah bisa digeser."
+  },
+  {
+   "t": 18.47,
+   "title": "Navigasi viewport",
+   "text": "Geser gizmo X/Y/Z untuk orbit; tap sumbu untuk view Front/Top/dll. Dua jari: cubit untuk zoom dan geser untuk pan. Tombol tangan/kaca pembesar juga bisa digeser."
+  },
+  {
+   "t": 25.47,
+   "title": "Memilih objek",
+   "text": "Pilih tool Select Box, lalu tap objek. Seret untuk memilih banyak sekaligus. Tombol Set / Extend / Subtract / Invert di header mengatur cara memilih."
+  },
+  {
+   "t": 31.47,
+   "title": "Memindah, memutar, memperbesar",
+   "text": "Pilih tool Move / Rotate / Scale, lalu tarik handle gizmo pada objek. Pivot \"Stretch (Opposite Side)\": saat Scale, hanya sisi yang ditarik bergerak, sisi seberang diam."
+  },
+  {
+   "t": 38.47,
+   "title": "Menambah objek",
+   "text": "Add → Mesh → pilih bentuk (Cube, UV Sphere, Cylinder, Monkey, dll). Panel Adjust Last Operation membuat kamu bisa ubah ukuran langsung."
+  },
+  {
+   "t": 45.47,
+   "title": "Edit Mode: bentuk mesh",
+   "text": "Mode menu → Edit Mode. Pilih Vertex / Edge / Face di header. Tombol Extrude, Inset, Loop Cut ada di toolbar kiri."
+  },
+  {
+   "t": 53.47,
+   "title": "Modifier (non-destruktif)",
+   "text": "Properties → ikon kunci pas → Add Modifier → Subdivision Surface. Ada juga Mirror, Array, Solidify, Displace, Smooth, Weld."
+  },
+  {
+   "t": 60.47,
+   "title": "Material & warna",
+   "text": "Properties → ikon bola (Material) → New → ubah Base Color, Metallic, Roughness. Lihat hasilnya di mode Material Preview atau Rendered."
+  },
+  {
+   "t": 66.47,
+   "title": "Animasi dengan keyframe",
+   "text": "Pada frame 1 tekan Insert Keyframe, pindah ke frame 40, geser objek, Insert lagi. Tekan Play di Timeline. Auto Keying (titik merah) membuat keyframe otomatis."
+  },
+  {
+   "t": 74.47,
+   "title": "Render gambar",
+   "text": "Menu Render → Render Image. Atur resolusi di Properties → Output. Tekan Save pada hasil render untuk menyimpan atau membagikan PNG."
+  },
+  {
+   "t": 82.47,
+   "title": "Simpan & ekspor",
+   "text": "Project tersimpan otomatis dan muncul di Project Saya di layar awal. File → Simpan sebagai: GLB, OBJ, RBXMX (Roblox), PLY (berwarna), atau STL."
+  },
+  {
+   "t": 89.47,
+   "title": "Server MCP: sambungkan ke AI",
+   "text": "Tap logo di pojok kiri atas → Server MCP → Copy URL. Tempel URL di konektor AI (Add custom connector) agar AI bisa membuat objek untukmu."
+  },
+  {
+   "t": 99.47,
+   "title": "Selesai",
+   "text": "Selamat mencoba!"
+  }
+ ]
+}

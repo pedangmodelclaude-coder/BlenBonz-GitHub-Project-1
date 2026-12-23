@@ -1,0 +1,798 @@
+[
+ {
+  "name": "batch",
+  "description": "PREFERRED way to build: run many tools in one call (fast, no lag, single undo). operations = [{tool, args}], up to 300.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "operations": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tool": {
+        "type": "string"
+       },
+       "args": {
+        "type": "object"
+       }
+      },
+      "required": [
+       "tool"
+      ]
+     }
+    }
+   },
+   "required": [
+    "operations"
+   ]
+  }
+ },
+ {
+  "name": "get_scene",
+  "description": "List every object in the Blender Mobile scene (name, type, location, rotation in degrees, scale, material, modifiers), the active object, current frame and mode.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "add_primitive",
+  "description": "Add a mesh primitive. Z is up. Units are meters, rotation in degrees.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "cube",
+      "plane",
+      "circle",
+      "uv_sphere",
+      "ico_sphere",
+      "cylinder",
+      "cone",
+      "torus",
+      "grid",
+      "monkey"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "location": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    "rotation_deg": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    "scale": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    },
+    "size": {
+     "type": "number"
+    },
+    "radius": {
+     "type": "number"
+    },
+    "radius1": {
+     "type": "number"
+    },
+    "radius2": {
+     "type": "number"
+    },
+    "depth": {
+     "type": "number"
+    },
+    "vertices": {
+     "type": "integer"
+    },
+    "segments": {
+     "type": "integer"
+    },
+    "rings": {
+     "type": "integer"
+    },
+    "subdivisions": {
+     "type": "integer"
+    },
+    "major_radius": {
+     "type": "number"
+    },
+    "minor_radius": {
+     "type": "number"
+    },
+    "color": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "type"
+   ]
+  }
+ },
+ {
+  "name": "create_mesh",
+  "description": "Create a custom mesh from vertices and faces (faces are lists of vertex indices, counter-clockwise when seen from outside).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "vertices": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+     }
+    },
+    "faces": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      },
+      "minItems": 3
+     }
+    },
+    "location": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "smooth": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "vertices",
+    "faces"
+   ]
+  }
+ },
+ {
+  "name": "add_light",
+  "description": "Add a light. Sun points along its local -Z axis.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "type": "string",
+     "enum": [
+      "POINT",
+      "SUN",
+      "SPOT",
+      "AREA"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "location": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "rotation_deg": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "energy": {
+     "type": "number",
+     "description": "Watts (Sun: strength 0-10)"
+    },
+    "color": {
+     "type": "string",
+     "description": "CSS color or #rrggbb"
+    }
+   },
+   "required": [
+    "type"
+   ]
+  }
+ },
+ {
+  "name": "add_camera",
+  "description": "Add a camera (looks along local -Z). Optionally make it the scene camera.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "location": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "rotation_deg": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "lens": {
+     "type": "number"
+    },
+    "set_active": {
+     "type": "boolean"
+    }
+   }
+  }
+ },
+ {
+  "name": "transform_object",
+  "description": "Set location / rotation (degrees) / scale of an object by name. Omitted fields are unchanged.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "location": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "rotation_deg": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    },
+    "scale": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "rename_object",
+  "description": "Rename an object.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "new_name": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "new_name"
+   ]
+  }
+ },
+ {
+  "name": "delete_object",
+  "description": "Delete an object by name.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "duplicate_object",
+  "description": "Duplicate an object; the copy can be offset.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "offset": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     }
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "set_parent",
+  "description": "Parent an object to another (keeps world transform). parent=null clears the parent.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "parent": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "set_material",
+  "description": "Create/update the Principled material of a mesh object.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "base_color": {
+     "type": "string"
+    },
+    "metallic": {
+     "type": "number"
+    },
+    "roughness": {
+     "type": "number"
+    },
+    "alpha": {
+     "type": "number"
+    },
+    "emission_color": {
+     "type": "string"
+    },
+    "emission_strength": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "add_modifier",
+  "description": "Add a modifier to a mesh object. Types: SUBSURF(levels), MIRROR(x,y,z,merge), ARRAY(count,rx,ry,rz), SOLIDIFY(thickness,offset), TRIANGULATE, DISPLACE(strength,scale,mid), SMOOTH(factor,repeat), WELD(dist).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string",
+     "enum": [
+      "SUBSURF",
+      "MIRROR",
+      "ARRAY",
+      "SOLIDIFY",
+      "TRIANGULATE",
+      "DISPLACE",
+      "SMOOTH",
+      "WELD"
+     ]
+    },
+    "params": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "name",
+    "type"
+   ]
+  }
+ },
+ {
+  "name": "set_shade",
+  "description": "Shade smooth or flat on a mesh, optional auto-smooth angle in degrees.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "smooth": {
+     "type": "boolean"
+    },
+    "auto_smooth_angle": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "name",
+    "smooth"
+   ]
+  }
+ },
+ {
+  "name": "select_objects",
+  "description": "Select objects by name (the last becomes active).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "names": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "extend": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "names"
+   ]
+  }
+ },
+ {
+  "name": "set_viewport",
+  "description": "Change the 3D viewport: shading mode, standard view, frame selected.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "shading": {
+     "type": "string",
+     "enum": [
+      "wire",
+      "solid",
+      "preview",
+      "render"
+     ]
+    },
+    "view": {
+     "type": "string",
+     "enum": [
+      "front",
+      "back",
+      "right",
+      "left",
+      "top",
+      "bottom"
+     ]
+    },
+    "frame_selected": {
+     "type": "boolean"
+    }
+   }
+  }
+ },
+ {
+  "name": "set_frame",
+  "description": "Set the current frame and optionally the frame range.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "frame": {
+     "type": "integer"
+    },
+    "start": {
+     "type": "integer"
+    },
+    "end": {
+     "type": "integer"
+    },
+    "fps": {
+     "type": "integer"
+    }
+   }
+  }
+ },
+ {
+  "name": "insert_keyframe",
+  "description": "Insert a keyframe (location, rotation, scale) for an object at the given frame (default current frame).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "frame": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "render_image",
+  "description": "Render the scene through the scene camera and return the image.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "width": {
+     "type": "integer"
+    },
+    "height": {
+     "type": "integer"
+    }
+   }
+  }
+ },
+ {
+  "name": "viewport_screenshot",
+  "description": "Screenshot of the model. Pass view (front/right/top/iso) to check proportions from another angle; it frames all objects.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "view": {
+     "type": "string",
+     "enum": [
+      "current",
+      "front",
+      "back",
+      "right",
+      "left",
+      "top",
+      "iso"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "run_script",
+  "description": "Run a Python-style script (bpy subset: bpy.ops.mesh.primitive_*_add, bpy.context.object, bpy.data.objects[...], for/if/def, math). Returns printed output.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "code"
+   ]
+  }
+ },
+ {
+  "name": "new_scene",
+  "description": "Replace the scene with a fresh template (general, sculpt, 2d, vfx, video).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "template": {
+     "type": "string",
+     "enum": [
+      "general",
+      "sculpt",
+      "2d",
+      "vfx",
+      "video"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "undo",
+  "description": "Undo the last action.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "redo",
+  "description": "Redo the last undone action.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "add_tube",
+  "description": "Smooth organic shape along a path (bodies, necks, tails, legs, horns, branches). radii: one value per point, or [rx,ry] for oval cross-section; 0 at an end makes a point.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "points": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+     }
+    },
+    "radii": {
+     "type": "array"
+    },
+    "radius": {
+     "type": "number"
+    },
+    "sides": {
+     "type": "integer"
+    },
+    "smoothness": {
+     "type": "integer"
+    },
+    "color": {
+     "type": "string"
+    },
+    "location": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    }
+   },
+   "required": [
+    "points"
+   ]
+  }
+ },
+ {
+  "name": "add_lathe",
+  "description": "Revolve a [radius,z] profile around Z (bottles, wheels, vases, domes).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "profile": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     }
+    },
+    "segments": {
+     "type": "integer"
+    },
+    "color": {
+     "type": "string"
+    },
+    "location": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    }
+   },
+   "required": [
+    "profile"
+   ]
+  }
+ },
+ {
+  "name": "edit_mesh",
+  "description": "Blender-like face editing, chained. Each op: {op: select|extrude|inset|subdivide|scale|move|delete|smooth|merge_by_distance|flip, select:{direction:[x,y,z],min_dot} or {indices:[]} or {all:true}, offset, scale, move, thickness, depth, cuts, factor, repeat, distance}. The selection carries to the next op.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "operations": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    }
+   },
+   "required": [
+    "name",
+    "operations"
+   ]
+  }
+ },
+ {
+  "name": "get_mesh",
+  "description": "Return vertices and faces (with face normals and centers) of a mesh so you can target face indices.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "mirror_object",
+  "description": "Duplicate an object mirrored across a world axis plane (e.g. make the right leg from the left).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "axis": {
+     "type": "string",
+     "enum": [
+      "x",
+      "y",
+      "z"
+     ]
+    },
+    "new_name": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "axis"
+   ]
+  }
+ },
+ {
+  "name": "join_objects",
+  "description": "Join several mesh objects into one.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "names": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "new_name": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "names"
+   ]
+  }
+ }
+]
