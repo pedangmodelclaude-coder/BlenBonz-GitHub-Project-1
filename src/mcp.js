@@ -6,6 +6,7 @@ import { S, bus, R } from './core.js';
 import TOOLS from '../mcp-server/tools.json';
 import { RELAY_URL } from './relay.config.js';
 import { tube, lathe, editMesh } from './modeling.js';
+import { setJoint, animate } from './rig.js';
 import { setMode, setShading, setView, setIso, frameAll, frameSelected, renderToCanvas, snapshotViewport, updatePivot } from './viewport.js';
 import { runScript, mkPrim, PRIM_KEYS } from './script.js';
 import { h, icon, btn, toast, text as textField } from './ui.js';
@@ -24,7 +25,7 @@ export const normRelay = (v) => { v = String(v || '').trim().replace(/\s+/g, '')
 const Tunnel = Capacitor.isNativePlatform() ? registerPlugin('McpTunnel') : null;
 export const deviceMode = () => !!Tunnel && Capacitor.isPluginAvailable('McpTunnel');
 let devUrl = '';
-export const mcpUrl = () => (deviceMode() ? (devUrl && (MCP.verified || MCP.fails >= 3) ? devUrl + '/mcp/' + cfg.token : '') : cfg.relay ? cfg.relay + '/mcp/' + cfg.token : '');
+export const mcpUrl = () => (deviceMode() ? (devUrl ? devUrl + '/mcp/' + cfg.token : '') : cfg.relay ? cfg.relay + '/mcp/' + cfg.token : '');
 // ---------- Status ----------
 export const MCP = { state: cfg.on ? 'connecting' : 'off', tries: 0, log: [], detail: '', verified: false, checks: [], fails: 0 };
 const setState = (s, d = '') => { MCP.state = s; MCP.detail = d; bus.emit('mcp'); };
@@ -75,19 +76,12 @@ export async function selfTest(url) {
   try { const { txt } = await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }); const j = JSON.parse(txt); const n = j.result && j.result.tools ? j.result.tools.length : 0; steps.push({ n: 'tools/list', ok: n > 0, info: n + ' tools' }); } catch (e) { steps.push({ n: 'tools/list', ok: false, info: String(e.message) }); }
   const bad = steps.find((x) => !x.ok); return { ok: !bad, steps, reason: bad ? bad.n + ': ' + bad.info : '' };
 }
-async function verifyDevice(base, prov, changed) {
-  const url = base + '/mcp/' + cfg.token; const r = await selfTest(url); if (devUrl !== base) return;
-  MCP.checks = r.steps;
-  if (r.ok) { MCP.verified = true; MCP.fails = 0; setState('online', 'via ' + prov + ' (verified)'); if (changed) toast('Your MCP URL changed. Copy it again into the AI connector.', 6000); return; }
-  MCP.fails++; setState('retry', prov + ' failed the AI check (' + r.reason + '). Switching to another tunnel...');
-  try { await Tunnel.ban({ provider: prov }); } catch (e) { /* abaikan */ }
-}
 async function wireDevice() {
   if (devWired) return; devWired = true;
   await Tunnel.addListener('state', (e) => {
-    if (e.state === 'online') { const changed = devUrl && devUrl !== e.url; devUrl = e.url; devProv = e.detail; MCP.tries = 0; MCP.verified = false; MCP.checks = []; setState('checking', 'via ' + e.detail); verifyDevice(e.url, e.detail, changed); }
-    else if (e.state === 'connecting') { MCP.verified = false; setState('connecting', 'Opening a secure tunnel (' + e.detail + ')'); }
-    else setState('retry', e.detail || 'Reconnecting');
+    if (e.state === 'online') { const changed = devUrl && devUrl !== e.url; devUrl = e.url; MCP.tries = 0; MCP.verified = !!e.verified; setState('online', 'via ' + e.detail + (e.verified ? ' - lolos uji' : ' - sedang diuji')); if (changed) toast('URL MCP berubah. Salin lagi ke konektor AI.', 6000); }
+    else if (e.state === 'connecting') { devUrl = ''; MCP.verified = false; setState('connecting', 'Membuka ' + e.detail); }
+    else { devUrl = ''; MCP.verified = false; setState('retry', e.detail || 'Menyambung ulang'); }
   });
   await Tunnel.addListener('call', async (m) => {
     let args = {}; try { args = JSON.parse(m.args || '{}'); } catch (e) { /* kosong */ }
@@ -137,6 +131,9 @@ const IMPL = {
     const ev = C.evaluated(src); const m = M.cloneMesh(ev); m.v = m.v.map((p) => { const w = new THREE.Vector3(...p).applyMatrix4(src.matrixWorld).toArray(); w[k] = -w[k]; return w; }); m.f = m.f.map((f) => f.slice().reverse()); m.uv = null;
     const o = C.makeMeshObj(m, a.new_name || src.name + '_mirror', new THREE.Vector3()); o.userData.bl.mat = src.userData.bl.mat; o.userData.bl.color = src.userData.bl.color; C.addToScene(o); done(); return J(info(o));
   },
+  set_joint: (a) => { objMode(); const c = find(a.name), pa = find(a.parent); C.pushUndo('MCP joint'); setJoint(c, pa, a.pivot ? new THREE.Vector3(...v3(a.pivot)) : null); done(); return T(c.name + ' is now jointed to ' + pa.name); },
+  animate: (a) => { const o = find(a.name); C.pushUndo('MCP animate'); animate(o, a.keys || []); if (a.end_frame) S.fe = +a.end_frame; bus.emit('frame'); done(); return T('Animated ' + o.name); },
+  play: (a) => { S.playing = !!a.on; bus.emit('play'); return T(S.playing ? 'playing' : 'stopped'); },
   join_objects: (a) => {
     objMode(); const list = (a.names || []).map(find).filter((o) => o.userData.bl.mesh); if (list.length < 2) throw new Error('Need 2+ meshes'); C.pushUndo('MCP join');
     const parts = list.map((o) => { o.updateWorldMatrix(true, false); const m = M.cloneMesh(C.evaluated(o)); m.v = m.v.map((p) => new THREE.Vector3(...p).applyMatrix4(o.matrixWorld).toArray()); return m; });

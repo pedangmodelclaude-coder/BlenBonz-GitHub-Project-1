@@ -4,6 +4,7 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import * as M from './mesh.js';
+import { setJoint } from './rig.js';
 import * as C from './core.js';
 import { S, E, bus, R, CFG } from './core.js';
 import { h, icon, popup, dropdown, num, toast, check, btn, ibtn, panel } from './ui.js';
@@ -66,7 +67,7 @@ export function setShading(s) { S.shading = s; C.applyShadingAll(); C.selVisuals
 function mkCtl() {
   const tgt = ctl ? ctl.target.clone() : new THREE.Vector3(0, 0, 0); if (ctl) ctl.dispose();
   ctl = new OrbitControls(cam, dom); ctl.screenSpacePanning = true; ctl.zoomSpeed = 1.1; ctl.rotateSpeed = 0.9; ctl.minDistance = 0.05; ctl.maxDistance = 800;
-  ctl.mouseButtons = { LEFT: -1, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }; ctl.touches = { ONE: -1, TWO: THREE.TOUCH.DOLLY_PAN };
+  const simple = CFG.control === 'simple'; ctl.mouseButtons = { LEFT: simple ? THREE.MOUSE.ROTATE : -1, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }; ctl.touches = { ONE: simple ? THREE.TOUCH.ROTATE : -1, TWO: THREE.TOUCH.DOLLY_PAN };
   ctl.target.copy(tgt); ctl.addEventListener('change', () => { invalidate(); if (!settingView) viewName = null; updateInfo(); }); ctl.enabled = !S.camView; ctl.update();
   tcs.forEach((t) => { t.camera = cam; });
 }
@@ -102,6 +103,7 @@ export function frameBox(box) {
   if (S.persp) cam.position.copy(c).addScaledVector(dir, d); else { cam.position.copy(c).addScaledVector(dir, 100); orthoSize(r * 1.2); cam.zoom = 1; cam.updateProjectionMatrix(); }
   ctl.update(); invalidate();
 }
+export function applyControl() { const simple = CFG.control === 'simple'; tcs.forEach((t, i) => t.setSize([0.9, 0.7, 0.55][i] * (simple ? 1.35 : 1))); if (ctl) mkCtl(); buildNav(); invalidate(); }
 export function frameAll() { const b = new THREE.Box3(); C.allObjs().forEach((o) => { if (o.userData.bl.kind === 'MESH' && !o.userData.bl.hide) { o.updateWorldMatrix(true, false); o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); frameBox(b); }
 export function setIso() { if (S.camView) toggleCamView(); if (!S.persp) togglePersp(); const d = cam.position.distanceTo(ctl.target); cam.position.copy(ctl.target).add(new THREE.Vector3(0.66, -0.66, 0.42).normalize().multiplyScalar(d)); ctl.update(); viewName = null; invalidate(); }
 export function frameSelected() {
@@ -216,7 +218,7 @@ dom.addEventListener('pointermove', (e) => {
   if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (!G || e.pointerId !== G.id) return; const r = dom.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top;
   if (G.stroke) { if (S.tool === 'annotate' && S.mode !== 'SCULPT' && S.mode !== 'PAINT') { strokes[strokes.length - 1].push([x, y]); invalidate(); } else R.hooks.stroke && R.hooks.stroke(e, 'move'); return; }
   if (Math.hypot(e.clientX - G.cx, e.clientY - G.cy) > 8) G.moved = true;
-  if (G.moved && S.tool === 'select') { G.box = true; boxEl.style.display = 'block'; Object.assign(boxEl.style, { left: Math.min(G.x, x) + 'px', top: Math.min(G.y, y) + 'px', width: Math.abs(x - G.x) + 'px', height: Math.abs(y - G.y) + 'px' }); G.x2 = x; G.y2 = y; }
+  if (G.moved && S.tool === 'select' && CFG.control !== 'simple') { G.box = true; boxEl.style.display = 'block'; Object.assign(boxEl.style, { left: Math.min(G.x, x) + 'px', top: Math.min(G.y, y) + 'px', width: Math.abs(x - G.x) + 'px', height: Math.abs(y - G.y) + 'px' }); G.x2 = x; G.y2 = y; }
 });
 const up = (e) => {
   ptrs.delete(e.pointerId); if (!G || e.pointerId !== G.id) return; const g = G; G = null; boxEl.style.display = 'none';
@@ -239,16 +241,22 @@ dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up)
 let last = performance.now(), acc = 0;
 function drawNav() {
   const g = navCtx; if (!g) return; g.clearRect(0, 0, 90, 90); const q = cam.quaternion.clone().invert();
-  g.fillStyle = 'rgba(255,255,255,.72)'; g.beginPath(); g.arc(45, 45, 42, 0, 7); g.fill();
+  g.fillStyle = CFG.theme === 'blender' ? 'rgba(70,70,70,.6)' : 'rgba(255,255,255,.72)'; g.beginPath(); g.arc(45, 45, 42, 0, 7); g.fill();
   const ax = [[1, 0, 0, '#ff3352', 'X'], [0, 1, 0, '#8bdc00', 'Y'], [0, 0, 1, '#2890ff', 'Z']]; const it = [];
   ax.forEach(([x, y, z, c, l]) => { const v = new THREE.Vector3(x, y, z).applyQuaternion(q); it.push({ v, c, l, p: true }); const n = v.clone().multiplyScalar(-1); it.push({ v: n, c, l: '', p: false }); });
   it.sort((a, b) => a.v.z - b.v.z); navItems = it;
   it.forEach((a) => { const px = 45 + a.v.x * 27, py = 45 - a.v.y * 27; a.px = px; a.py = py; if (a.p) { g.strokeStyle = a.c; g.lineWidth = 2; g.beginPath(); g.moveTo(45, 45); g.lineTo(px, py); g.stroke(); }
-    g.beginPath(); g.arc(px, py, 8.5, 0, 7); g.fillStyle = a.p ? a.c : 'rgba(255,255,255,.92)'; g.globalAlpha = a.p ? 1 : 0.8; g.fill(); g.globalAlpha = 1; if (!a.p) { g.strokeStyle = '#586893'; g.lineWidth = 1; g.stroke(); }
+    g.beginPath(); g.arc(px, py, 8.5, 0, 7); g.fillStyle = a.p ? a.c : CFG.theme === 'blender' ? 'rgba(45,45,45,.9)' : 'rgba(255,255,255,.92)'; g.globalAlpha = a.p ? 1 : 0.8; g.fill(); g.globalAlpha = 1; if (!a.p) { g.strokeStyle = '#586893'; g.lineWidth = 1; g.stroke(); }
     if (a.l) { g.fillStyle = '#111'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(a.l, px, py + 0.5); } });
 }
+function drawJoints() {
+  if (S.camView) return;
+  C.allObjs().forEach((o) => { if (!o.userData.bl.joint || !o.parent || !o.parent.userData.bl || o.userData.bl.hide) return; const pa = o.parent, pc = pa.getWorldPosition(new THREE.Vector3()); if (pa.userData.bl.kind === 'MESH') { if (!pa.geometry.boundingBox) pa.geometry.computeBoundingBox(); pa.geometry.boundingBox.getCenter(pc).applyMatrix4(pa.matrixWorld); }
+    const a = toScreen(pc), b = toScreen(o.getWorldPosition(new THREE.Vector3())); if (a[2] > 1 || b[2] > 1) return;
+    actx.strokeStyle = 'rgba(232,125,13,.85)'; actx.lineWidth = 2; actx.beginPath(); actx.moveTo(a[0], a[1]); actx.lineTo(b[0], b[1]); actx.stroke(); actx.fillStyle = o === S.active ? '#2f6fed' : '#e87d0d'; actx.beginPath(); actx.arc(b[0], b[1], 4.5, 0, 7); actx.fill(); });
+}
 function drawAnno() {
-  actx.clearRect(0, 0, W, H); actx.lineCap = 'round'; actx.lineJoin = 'round'; actx.strokeStyle = '#ffd24a'; actx.lineWidth = 2.5;
+  actx.clearRect(0, 0, W, H); drawJoints(); actx.lineCap = 'round'; actx.lineJoin = 'round'; actx.strokeStyle = '#ffd24a'; actx.lineWidth = 2.5;
   strokes.forEach((s) => { actx.beginPath(); s.forEach((p, i) => (i ? actx.lineTo(p[0], p[1]) : actx.moveTo(p[0], p[1]))); actx.stroke(); });
   if (measure.length) { const pts = measure.map((p) => toScreen(p)); actx.strokeStyle = '#fff'; actx.fillStyle = '#fff'; actx.lineWidth = 1.5; actx.beginPath(); pts.forEach((p, i) => (i ? actx.lineTo(p[0], p[1]) : actx.moveTo(p[0], p[1]))); actx.stroke(); pts.forEach((p) => { actx.beginPath(); actx.arc(p[0], p[1], 3.5, 0, 7); actx.fill(); });
     if (pts.length === 2) { actx.font = '12px sans-serif'; actx.fillStyle = '#ffd24a'; actx.fillText(measure[0].distanceTo(measure[1]).toFixed(3) + ' m', (pts[0][0] + pts[1][0]) / 2 + 6, (pts[0][1] + pts[1][1]) / 2 - 6); } }
@@ -379,6 +387,7 @@ function menuObject(a) {
     { l: 'Snap', sub: [{ l: 'Selection to World Origin', f: OBJ.toOrigin }, { l: 'Selection to Cursor', f: OBJ.toCursor }, { l: 'Cursor to Selected', f: OBJ.cursorTo }, { l: 'Cursor to World Origin', f: OBJ.cursorOrigin }] },
     { l: 'Set Origin', sub: [{ l: 'Origin to Geometry', f: () => OBJ.origin('geo') }, { l: 'Origin to 3D Cursor', f: () => OBJ.origin('cursor') }] }, '-',
     { l: 'Duplicate Objects', k: 'Shift D', i: 'copy', f: OBJ.dup }, { l: 'Delete', k: 'X', i: 'trash', f: OBJ.del }, { l: 'Join', k: 'Ctrl J', f: OBJ.join }, '-',
+    { l: 'Sendi (pivot = 3D Cursor)', i: 'link', f: () => { const a = S.active; const ch = [...S.sel].filter((o) => o !== a); if (!a || !ch.length) { toast('Pilih anak dulu, lalu induk terakhir'); return; } C.pushUndo('Joint'); ch.forEach((c) => setJoint(c, a, S.cursor.clone())); updatePivot(); } },
     { l: 'Parent', i: 'parent', sub: [{ l: 'Object (Keep Transform)', f: OBJ.parent }, { l: 'Clear Parent', f: OBJ.unparent }] },
     { l: 'Shade Smooth', f: () => OBJ.shade(true) }, { l: 'Shade Flat', f: () => OBJ.shade(false) }, { l: 'Shade Auto Smooth (30\u00b0)', f: () => OBJ.autoSmooth(30) }, '-',
     { l: 'Apply', sub: [['loc', 'Location'], ['rot', 'Rotation'], ['scl', 'Scale'], ['all', 'All Transforms']].map(([k, l]) => ({ l, f: () => OBJ.apply(k) })).concat([{ l: 'Visual Geometry to Mesh', f: OBJ.applyMods }]) },

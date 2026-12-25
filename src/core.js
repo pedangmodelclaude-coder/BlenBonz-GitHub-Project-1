@@ -254,13 +254,13 @@ export function deleteObjects(list) { list.forEach(removeObject); selVisuals(); 
 export function serObj(o) {
   const bl = o.userData.bl; const r = (a) => a.map((x) => +x.toFixed(5));
   const d = { id: bl.id, name: o.name, kind: bl.kind, pos: r(o.position.toArray()), rot: r([o.rotation.x, o.rotation.y, o.rotation.z]), scl: r(o.scale.toArray()),
-    parent: o.parent && o.parent.userData.bl ? o.parent.userData.bl.id : null, mat: bl.mat, mods: bl.mods, keys: bl.keys, hide: bl.hide, hideR: bl.hideR, gn: bl.gn, color: bl.color, prim: bl.prim, disp: bl.disp };
+    parent: o.parent && o.parent.userData.bl ? o.parent.userData.bl.id : null, mat: bl.mat, mods: bl.mods, keys: bl.keys, hide: bl.hide, hideR: bl.hideR, gn: bl.gn, color: bl.color, prim: bl.prim, disp: bl.disp, joint: bl.joint, rest: bl.rest };
   if (bl.mesh) { const m = bl.mesh; d.mesh = { v: m.v.map(r), f: m.f, e: m.e, smooth: m.smooth, auto: m.auto, uvm: m.uvm, uv: m.uvEdited ? m.uv.map((f) => f.map((u) => r(u))) : null, uvEdited: !!m.uvEdited }; }
   if (bl.light) d.light = bl.light; if (bl.cam) d.cam = bl.cam; return d;
 }
 function build(d) {
   const o = construct(d.kind, d.name, { mesh: d.mesh ? { ...d.mesh, e: d.mesh.e || [] } : null, light: d.light, cam: d.cam });
-  const bl = o.userData.bl; bl.id = d.id; bl.mat = d.mat; bl.mods = d.mods || []; bl.keys = d.keys || {}; bl.hide = !!d.hide; bl.hideR = !!d.hideR; bl.gn = d.gn || null; bl.color = d.color || '#cccccc'; bl.prim = d.prim; bl.disp = d.disp;
+  const bl = o.userData.bl; bl.id = d.id; bl.mat = d.mat; bl.mods = d.mods || []; bl.keys = d.keys || {}; bl.hide = !!d.hide; bl.hideR = !!d.hideR; bl.gn = d.gn || null; bl.color = d.color || '#cccccc'; bl.prim = d.prim; bl.disp = d.disp; bl.joint = d.joint; bl.rest = d.rest;
   o.position.fromArray(d.pos); o.rotation.set(d.rot[0], d.rot[1], d.rot[2]); o.scale.fromArray(d.scl); return o;
 }
 export function duplicateObjects(list) {

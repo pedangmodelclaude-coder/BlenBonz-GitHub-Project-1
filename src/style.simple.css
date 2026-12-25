@@ -1,0 +1,8 @@
+.setg{display:flex;flex-direction:column;gap:.3rem}.setr{display:flex;gap:.6rem;align-items:center;padding:.4rem .6rem;border:1px solid #8884;border-radius:8px;cursor:pointer}.setr.on{border-color:var(--acc);background:#2f6fed22}.setr .dot{width:.9rem;height:.9rem;border-radius:50%;border:2px solid var(--acc);flex:none}.setr.on .dot{background:var(--acc)}.setr .hint{padding:0}
+#editor.simple .vp .toolbar,#editor.simple .vp .sidebar,#editor.simple .vp .sbtab,#editor.simple .vp .lastop{display:none!important}
+#editor.simple .stop{display:flex;align-items:center;gap:6px;padding:0 6px;height:3.4rem;flex:none;background:var(--bg2)}#editor.simple .stop .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:1.15rem}
+#editor.simple .smain{flex:1;min-height:0;position:relative}
+#editor.simple .sbar{display:flex;gap:6px;overflow-x:auto;padding:6px;flex:none;background:var(--bg2);scrollbar-width:none}#editor.simple .sbar::-webkit-scrollbar{display:none}
+.sb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:4.6rem;height:4.2rem;border-radius:10px;background:var(--btn);flex:1 0 auto;cursor:pointer}.sb.on{background:var(--acc);color:#fff}.sb:active{transform:scale(.95)}
+#editor.simple .stop .sb{min-width:3.6rem;height:2.7rem;flex:none;flex-direction:row;padding:0 .7rem}
+.sw{display:grid;grid-template-columns:repeat(6,2.6rem);gap:.4rem}.sw div{height:2.6rem;border-radius:8px;border:1px solid #8886;cursor:pointer}

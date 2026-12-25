@@ -794,5 +794,96 @@
     "names"
    ]
   }
+ },
+ {
+  "name": "set_joint",
+  "description": "Rig: make `name` a jointed child of `parent`, rotating around `pivot` (world coords, e.g. hip, knee, neck base). Omit pivot for automatic. Rotating a parent moves its children, like Blender parenting.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "parent": {
+     "type": "string"
+    },
+    "pivot": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 3,
+     "maxItems": 3
+    }
+   },
+   "required": [
+    "name",
+    "parent"
+   ]
+  }
+ },
+ {
+  "name": "animate",
+  "description": "Keyframe a jointed object. keys=[{frame, rotation_deg:[x,y,z] relative to rest pose, move:[x,y,z] offset}]. Call once per moving part; use frames 1..48 and repeat the first key at the end for a loop.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "keys": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "frame": {
+        "type": "integer"
+       },
+       "rotation_deg": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3
+       },
+       "move": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        },
+        "minItems": 3,
+        "maxItems": 3
+       }
+      },
+      "required": [
+       "frame"
+      ]
+     }
+    },
+    "end_frame": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "name",
+    "keys"
+   ]
+  }
+ },
+ {
+  "name": "play",
+  "description": "Start or stop animation playback in the viewport.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "on": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "on"
+   ]
+  }
  }
 ]

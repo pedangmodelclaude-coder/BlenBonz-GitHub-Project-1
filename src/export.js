@@ -40,13 +40,25 @@ function toSTL(base) {
 async function toGLB(base) {
   const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
   const sc = new THREE.Scene(); const root = new THREE.Group(); root.name = base; root.rotation.x = -Math.PI / 2; sc.add(root);
+  const nodes = new Map(); const S = C.S;
   C.allObjs().forEach((o) => {
-    const bl = o.userData.bl; if (bl.kind !== 'MESH' || bl.hide) return;
-    const src = C.matOf(o) && C.matOf(o).m; const b = src || new THREE.MeshStandardMaterial({ color: hexOf(o), roughness: 0.6 });
-    const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: b.roughness, metalness: b.metalness, map: b.map || null, emissive: b.emissive, emissiveIntensity: b.emissiveIntensity, side: THREE.DoubleSide });
-    const g = C.buildGeometry(C.evaluated(o)); g.deleteAttribute('onormal'); const mm = new THREE.Mesh(g, mat); mm.name = o.name; o.updateWorldMatrix(true, false); o.matrixWorld.decompose(mm.position, mm.quaternion, mm.scale); root.add(mm);
+    const bl = o.userData.bl; if (bl.kind === 'LIGHT' || bl.kind === 'CAMERA') return; let n;
+    if (bl.kind === 'MESH' && !bl.hide) {
+      const src = C.matOf(o) && C.matOf(o).m; const b = src || new THREE.MeshStandardMaterial({ color: hexOf(o), roughness: 0.6 });
+      const g = C.buildGeometry(C.evaluated(o)); g.deleteAttribute('onormal'); n = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: b.color, roughness: b.roughness, metalness: b.metalness, map: b.map || null, emissive: b.emissive, emissiveIntensity: b.emissiveIntensity, side: THREE.DoubleSide }));
+    } else n = new THREE.Group();
+    n.name = o.name.replace(/[^\w\-]+/g, '_'); n.position.copy(o.position); n.quaternion.copy(o.quaternion); n.scale.copy(o.scale); (nodes.get(o.parent) || root).add(n); nodes.set(o, n);
   });
-  const buf = await new Promise((res, rej) => new GLTFExporter().parse(sc, res, rej, { binary: true }));
+  const tracks = []; const frame = S.frame;
+  nodes.forEach((n, o) => {
+    const keys = o.userData.bl.keys; const all = Object.values(keys || {}).flat().map((k) => k.f); if (!all.length) return;
+    const a0 = Math.min(...all), a1 = Math.max(...all); const t = [], p = [], q = [], sc2 = [];
+    for (let f = a0; f <= a1; f++) { C.evalAnim(f); t.push((f - a0) / S.fps); p.push(...o.position.toArray()); q.push(...o.quaternion.toArray()); sc2.push(...o.scale.toArray()); }
+    tracks.push(new THREE.VectorKeyframeTrack(n.name + '.position', t, p), new THREE.QuaternionKeyframeTrack(n.name + '.quaternion', t, q), new THREE.VectorKeyframeTrack(n.name + '.scale', t, sc2));
+  });
+  C.evalAnim(frame);
+  const opts = { binary: true }; if (tracks.length) opts.animations = [new THREE.AnimationClip('Action', -1, tracks)];
+  const buf = await new Promise((res, rej) => new GLTFExporter().parse(sc, res, rej, opts));
   return [{ name: base + '.glb', data: buf, mime: 'model/gltf-binary' }];
 }
 // ---------- Roblox .rbxmx ----------
@@ -82,7 +94,34 @@ function asBlock(x) { // kubus utuh -> satu Part
   const size = new THREE.Vector3(Math.abs((mx[0] - mn[0]) * sc.x), Math.abs((mx[2] - mn[2]) * sc.z), Math.abs((mx[1] - mn[1]) * sc.y)).multiplyScalar(STUD);
   return item('Part', x.name, size, toRbx(center), X, Y, Z, rgb(x.color));
 }
+const I = new THREE.Vector3(1, 0, 0), J = new THREE.Vector3(0, 1, 0), K = new THREE.Vector3(0, 0, 1);
+const cf = (name, p) => `<CoordinateFrame name="${name}"><X>${n5(p.x)}</X><Y>${n5(p.y)}</Y><Z>${n5(p.z)}</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>`;
+const joint = (cls, name, p0, p1, c0, c1) => `<Item class="${cls}" referent="RBX${++ref}"><Properties><string name="Name">${name}</string><Ref name="Part0">${p0}</Ref><Ref name="Part1">${p1}</Ref>${c0}${c1}</Properties></Item>\n`;
+// model bersendi: tiap objek punya part "Root" di titik sendi, wedge di-Weld, antar objek Motor6D
+function toRigged(base, list) {
+  ref = 0; const roots = new Map(); let body = '';
+  list.forEach((x) => { x.rootRef = 'RBXR' + roots.size; x.rootPos = toRbx(x.o.getWorldPosition(new THREE.Vector3())); roots.set(x.o, x); });
+  list.forEach((x) => {
+    const isChild = x.o.parent && roots.has(x.o.parent); const col = rgb(x.color);
+    let root = item('Part', x.name, new THREE.Vector3(0.2, 0.2, 0.2), x.rootPos, I, J, K, col).replace(/referent="RBX\d+"/, `referent="${x.rootRef}"`).replace('</Properties>', '<float name="Transparency">1</float><bool name="CanCollide">false</bool></Properties>');
+    if (isChild) root = root.replace('<bool name="Anchored">true</bool>', '<bool name="Anchored">false</bool>');
+    let parts = '';
+    x.f.forEach((f) => { for (let i = 1; i < f.length - 1; i++) parts += wedges(toRbx(x.v[f[0]]), toRbx(x.v[f[i]]), toRbx(x.v[f[i + 1]]), col, 'Mesh'); });
+    parts = parts.replace(/<bool name="Anchored">true<\/bool>/g, '<bool name="Anchored">false</bool><bool name="CanCollide">false</bool><bool name="Massless">true</bool>');
+    let welds = '';
+    parts.replace(/<Item class="WedgePart" referent="(RBX\d+)">[\s\S]*?<CoordinateFrame name="CFrame">([\s\S]*?)<\/CoordinateFrame>/g, (m, id, body2) => {
+      const v = (t) => +body2.match(new RegExp('<' + t + '>([^<]+)</' + t + '>'))[1];
+      const rel = `<CoordinateFrame name="C0"><X>${n5(v('X') - x.rootPos.x)}</X><Y>${n5(v('Y') - x.rootPos.y)}</Y><Z>${n5(v('Z') - x.rootPos.z)}</Z>${['R00', 'R01', 'R02', 'R10', 'R11', 'R12', 'R20', 'R21', 'R22'].map((t) => `<${t}>${v(t)}</${t}>`).join('')}</CoordinateFrame>`;
+      welds += joint('Weld', 'W', x.rootRef, id, rel, cf('C1', new THREE.Vector3())); return m;
+    });
+    if (isChild) { const p = roots.get(x.o.parent); welds += joint('Motor6D', x.name, p.rootRef, x.rootRef, cf('C0', x.rootPos.clone().sub(p.rootPos)), cf('C1', new THREE.Vector3())); }
+    body += `<Item class="Model" referent="RBX${++ref}"><Properties><string name="Name">${x.name}</string></Properties>\n${root}${parts}${welds}</Item>\n`;
+  });
+  const xml = `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4">\n<Item class="Model" referent="RBXM"><Properties><string name="Name">${base}</string></Properties>\n${body}</Item>\n</roblox>\n`;
+  return [{ name: base + '.rbxmx', data: xml, mime: 'application/xml' }];
+}
 function toRBXMX(base) {
+  const all = meshes(); if (all.some((x) => x.o.userData.bl.joint)) { const t = all.reduce((a, x) => a + x.f.reduce((s, f) => s + f.length - 2, 0), 0); if (t > 12000) throw new Error('Terlalu banyak segitiga untuk Roblox (' + t + '). Pakai .glb.'); return toRigged(base, all); }
   ref = 0; const list = meshes(); const tris = list.reduce((a, x) => a + (asBlock(x) ? 0 : x.f.reduce((s, f) => s + f.length - 2, 0)), 0); ref = 0;
   if (tris > 12000) throw new Error('Too many triangles for Roblox parts (' + tris + '). Use .glb in Roblox 3D Importer instead.');
   let body = '';

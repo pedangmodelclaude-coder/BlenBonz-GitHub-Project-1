@@ -4,11 +4,13 @@ import * as C from './core.js';
 import { S, E, bus, R, CFG, saveCfg } from './core.js';
 import { h, icon, popup, dropdown, num, check, btn, ibtn, toast, modal, ask } from './ui.js';
 import { logo } from './icons.js';
-import { vp, root as vpRoot, header as vpHeader, initViewport, renderToCanvas, snapshotViewport, setMode, setShading, updatePivot, frameSelected, buildHeader, buildToolbar } from './viewport.js';
+import { vp, root as vpRoot, header as vpHeader, initViewport, applyControl, setTool, OBJ, renderToCanvas, snapshotViewport, setMode, setShading, updatePivot, frameSelected, buildHeader, buildToolbar } from './viewport.js';
 import { outliner, properties, timeline, uvEditor, imageEditor, textEditor, consoleEditor } from './editors.js';
 import { nodeEditor } from './nodes.js';
 import { evalComp } from './ndefs.js';
 import './edit.js';
+import { applyTheme, openSettings } from './settings.js';
+import { setJoint } from './rig.js';
 import { App } from '@capacitor/app';
 import * as P from './projects.js';
 import { buildFiles, FORMATS } from './export.js';
@@ -174,7 +176,7 @@ function logoMenu(a) {
   const tgt = (focusArea && findArea(trees[S.workspace], focusArea.k) ? focusArea : null) || firstLeaf(trees[S.workspace], 'VIEW3D') || findArea(trees[S.workspace], 'VIEW3D');
   const cur = tgt ? tgt.k : '';
   popup(a, [{ title: 'Switch tapped area to' }, ...Object.keys(AREA).map((k) => ({ l: AREA[k].l, i: AREA[k].i, on: cur === k, f: () => { if (tgt) setAreaType(tgt, k); } })), '-',
-    { l: 'Server MCP', i: 'link', f: openMcpDialog }, { l: 'Video Tutorial', i: 'play', f: tutorial }, { l: 'Quick Guide', i: 'help', f: guide }, { l: 'Start Screen (Home)', i: 'home', f: confirmExit }, { l: 'About BlenBonz', i: 'info', f: about }]);
+    { l: 'Server MCP', i: 'link', f: openMcpDialog }, { l: 'Pengaturan (UI & Control)', i: 'gear', f: settingsDialog }, { l: 'Video Tutorial', i: 'play', f: tutorial }, { l: 'Quick Guide', i: 'help', f: guide }, { l: 'Start Screen (Home)', i: 'home', f: confirmExit }, { l: 'About BlenBonz', i: 'info', f: about }]);
 }
 function tutorial() {
   const src = './tutorial.mp4'; const v = h('video', { controls: true, playsinline: true, preload: 'metadata', poster: './tutorial_poster.jpg', src, class: 'tutvid' }); const list = h('div', { class: 'tutlist' }); const items = [];
@@ -190,7 +192,7 @@ function fileMenu(a) {
 }
 function editMenu(a) {
   const u = C.undoInfo(); popup(a, [{ l: 'Undo', k: 'Ctrl Z', i: 'undo', dis: !u.u, f: () => { C.undo(); updatePivot(); } }, { l: 'Redo', k: 'Ctrl Shift Z', i: 'redo', dis: !u.r, f: () => { C.redo(); updatePivot(); } }, '-',
-    { l: 'Rename Active Item', k: 'F2', f: () => { const o = S.active; if (o) ask('Rename', o.name, (v) => { if (v) { C.pushUndo('Rename'); o.name = v; bus.emit('scene'); } }); } }, '-', { l: 'Preferences...', i: 'gear', f: prefs }]);
+    { l: 'Rename Active Item', k: 'F2', f: () => { const o = S.active; if (o) ask('Rename', o.name, (v) => { if (v) { C.pushUndo('Rename'); o.name = v; bus.emit('scene'); } }); } }, '-', { l: 'Pengaturan...', i: 'gear', f: settingsDialog }]);
 }
 function renderMenu(a) { popup(a, [{ l: 'Render Image', k: 'F12', i: 'render', f: renderImage }, { l: 'Render Animation', k: 'Ctrl F12', i: 'play', f: renderAnimation }, '-', { l: 'View Render', f: () => { if (R.lastRender) showRender(R.lastRender); else toast('No render yet'); } }]); }
 function windowMenu(a) { popup(a, [{ l: 'Toggle Fullscreen', f: () => { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else d.requestFullscreen && d.requestFullscreen(); } }, { l: 'Statistics', on: S.ov.stats, f: () => { S.ov.stats = !S.ov.stats; vp.updateInfo(); } }, { l: 'Reset Workspace Layout', f: () => { delete trees[S.workspace]; mountWorkspace(S.workspace, true); } }]); }
@@ -214,9 +216,36 @@ function mountEditor() {
   const ed = h('div', { id: 'editor' }, top, wsHost, status); appEl.append(ed);
 }
 export async function enterEditor(ws) {
-  await lockLandscape(true); mountEditor(); initEditorOnce(); mountWorkspace(ws || S.workspace || 'Layout'); setTimeout(() => { C.selVisuals(); vp.frameAllNow && vp.frameAllNow(); }, 80);
+  await lockLandscape(true); if (CFG.control === 'simple') { initEditorOnce(); mountSimple(); } else { mountEditor(); initEditorOnce(); mountWorkspace(ws || S.workspace || 'Layout'); } applyControl(); setTimeout(() => { C.selVisuals(); vp.frameAllNow && vp.frameAllNow(); }, 80);
 }
 let inited = false; function initEditorOnce() { if (!inited) { inited = true; initViewport(); } }
+// ---------- Control Simpel ----------
+function settingsDialog() {
+  openSettings({ onMore: prefs, onControl: () => { if (inEditor()) { if (S.mode !== 'OBJECT') setMode('OBJECT'); disposeAll(); enterEditor(); } } });
+}
+const COLORS = ['#ffffff', '#c9c9c9', '#6b6b6b', '#1f1f1f', '#e5484d', '#f28a0f', '#ffd43b', '#4f9a3c', '#2b8a3e', '#22b8cf', '#2f6fed', '#1b3a8a', '#7048e8', '#e64980', '#f1c27d', '#c68642', '#8d5524', '#5c3a21'];
+function pickColor() {
+  if (!S.sel.size) { toast('Ketuk objek dulu'); return; }
+  const grid = h('div', { class: 'sw' }, COLORS.map((c) => h('div', { style: { background: c }, onclick: () => { close(); C.pushUndo('Warna'); S.sel.forEach((o) => { if (o.userData.bl.kind !== 'MESH') return; const i = C.newMat('col_' + c.slice(1)); const b = S.mats[i].nodes.find((n) => n.t === 'BSDF'); b.v.base = c; C.syncMat(S.mats[i]); o.userData.bl.mat = i; o.userData.bl.color = c; }); C.applyShadingAll(); bus.emit('prop'); } })));
+  const close = modal('Pilih warna', grid, [{ l: 'Batal' }]);
+}
+function pickJoint(anchor) {
+  const child = S.active; if (!child || !S.sel.has(child)) { toast('Ketuk bagian yang mau digerakkan (mis. kaki)'); return; }
+  popup(anchor, [{ title: 'Sambungkan ' + child.name + ' ke:' }, ...C.allObjs().filter((o) => o !== child && o.userData.bl.kind === 'MESH').map((o) => ({ l: o.name, f: () => { C.pushUndo('Sendi'); try { setJoint(child, o); toast('Sendi dibuat. Putar ' + o.name + ', ' + child.name + ' ikut.'); } catch (e) { toast('Tidak bisa: sendi akan berputar balik'); } updatePivot(); } }))]);
+}
+function mountSimple() {
+  appEl.innerHTML = ''; statusOff.forEach((f) => f());
+  const sb = (i, label, f) => { const b = h('div', { class: 'sb', onclick: () => f(b) }, icon(i, 20), h('span', {}, label)); return b; };
+  const tools = { select: sb('select', 'Pilih', () => tool('select')), move: sb('move', 'Geser', () => tool('move')), rotate: sb('rotate', 'Putar', () => tool('rotate')), scale: sb('scale', 'Ukuran', () => tool('scale')) };
+  const mark = () => Object.entries(tools).forEach(([k, b]) => b.classList.toggle('on', S.tool === k)); const tool = (t) => { setTool(t); mark(); };
+  const add = (b) => popup(b, [['cube', 'Kubus'], ['uvsphere', 'Bola'], ['cylinder', 'Tabung'], ['cone', 'Kerucut'], ['torus', 'Donat'], ['plane', 'Bidang'], ['monkey', 'Kepala monyet']].map(([k, l]) => ({ l, f: () => { R.hooks.addPrim(k); tool('move'); } })));
+  const play = sb('play', 'Animasi', () => { S.playing = !S.playing; play.classList.toggle('on', S.playing); });
+  const nm = h('div', { class: 'nm' }, S.name);
+  const top = h('div', { class: 'stop' }, sb('chevl', 'Keluar', confirmExit), nm, sb('undo', 'Undo', () => { C.undo(); updatePivot(); }), sb('redo', 'Redo', () => { C.redo(); updatePivot(); }), sb('link', 'AI', openMcpDialog), sb('save', 'Simpan', saveDialog), sb('gear', 'Atur', settingsDialog));
+  const main = h('div', { class: 'smain' }, vpRoot);
+  const bar = h('div', { class: 'sbar' }, tools.select, tools.move, tools.rotate, tools.scale, sb('plus', 'Tambah', add), sb('paint', 'Warna', pickColor), sb('copy', 'Salin', () => { OBJ.dup(); tool('move'); }), sb('trash', 'Hapus', OBJ.del), sb('parent', 'Sendi', pickJoint), sb('key', 'Rekam', () => { if (!S.sel.size) { toast('Ketuk objek dulu'); return; } OBJ.key(); }), sb('nextkey', '+10 frame', () => { C.setFrame(S.frame >= 41 ? 1 : S.frame + 10); toast('Frame ' + S.frame); updatePivot(); }), play);
+  appEl.append(h('div', { id: 'editor', class: 'simple' }, top, main, bar)); setTool('select'); mark(); setTimeout(() => vp.invalidate(), 50);
+}
 async function goHome() { await lockLandscape(false); disposeAll(); appEl.innerHTML = ''; home(); }
 // ---------- Home ----------
 function home() {
@@ -233,7 +262,7 @@ function home() {
     });
   };
   const page = h('div', { class: 'home' }, h('div', { class: 'hcard' }, h('div', { class: 'hhead' }, lg, h('div', {}, h('div', { class: 'ht' }, 'BlenBonz'), h('div', { class: 'hs' }, 'Lightweight 3D creation suite'))),
-    h('div', { class: 'hbtns' }, btn('Video Tutorial', tutorial, { i: 'play', pri: true }), btn('Buka File', openFile, { i: 'open' }), btn('Server MCP', openMcpDialog, { i: 'link' }), btn('Preferences', prefs, { i: 'gear' })),
+    h('div', { class: 'hbtns' }, btn('Video Tutorial', tutorial, { i: 'play', pri: true }), btn('Buka File', openFile, { i: 'open' }), btn('Server MCP', openMcpDialog, { i: 'link' }), btn('Pengaturan', settingsDialog, { i: 'gear' })),
     h('div', { class: 'hsec' }, 'Project Baru'), h('div', { class: 'tpls' }, tpl.map(([k, l, i]) => h('div', { class: 'tpl', onclick: () => createProject(k, l) }, h('div', { class: 'timg' }, icon(i, 26)), h('div', { class: 'tl' }, l)))),
     h('div', { class: 'hsec' }, 'Project Saya'), grid));
   appEl.append(page); fill();
@@ -242,6 +271,7 @@ async function migrateOld() {
   try { const d = localStorage.getItem('bm_session'); if (d && !(await P.list()).length) await P.save(P.newId(), 'Project lama', JSON.parse(d), ''); localStorage.removeItem('bm_session'); Object.keys(localStorage).filter((k) => k.startsWith('bm_f_')).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* abaikan */ }
 }
 export function boot(el) {
+  applyTheme();
   if (!native()) window.__bb = { mcp: execTool, S, C, P, buildFiles };
   appEl = el; applyUI(); document.addEventListener('contextmenu', (e) => e.preventDefault());
   R.hooks.consolePrint = R.hooks.consolePrint || (() => {});

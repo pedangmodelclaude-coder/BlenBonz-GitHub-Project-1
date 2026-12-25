@@ -13,9 +13,6 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.jcraft.jsch.ChannelShell;
-import com.jcraft.jsch.JSch;
-import com.jcraft.jsch.Session;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -34,8 +31,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Server MCP di dalam aplikasi: HTTP server lokal + tunnel SSH otomatis (tanpa akun, tanpa server buatan sendiri).
@@ -45,22 +40,20 @@ import java.util.regex.Pattern;
 public class McpTunnelPlugin extends Plugin {
     private ServerSocket server;
     private volatile boolean running = false;
-    private Thread acceptThread, tunnelThread;
-    private volatile Session session;
-    private volatile ChannelShell shell;
+    private Thread acceptThread;
+    private Tunnels tunnels;
     private String token = "";
     private String toolsJson = "[]";
     private int port;
     private PowerManager.WakeLock wake;
     private JSObject lastState = new JSObject();
-    private final java.util.Set<String> banned = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
     private final ConcurrentHashMap<String, ArrayBlockingQueue<JSONObject>> pending = new ConcurrentHashMap<>();
     private final ExecutorService pool = Executors.newCachedThreadPool();
 
     // ---------------- Plugin API ----------------
     @PluginMethod
     public void start(PluginCall call) {
-        stopInternal(); banned.clear();
+        stopInternal();
         token = call.getString("token", "");
         toolsJson = call.getString("tools", "[]");
         if (token.length() < 16) { call.reject("token too short"); return; }
@@ -78,17 +71,11 @@ public class McpTunnelPlugin extends Plugin {
         } catch (Throwable ignored) { /* izin/OS tidak mengizinkan: lanjut tanpa wake lock */ }
         acceptThread = new Thread(new Runnable() { public void run() { acceptLoop(); } }, "mcp-accept");
         acceptThread.setDaemon(true); acceptThread.start();
-        tunnelThread = new Thread(new Runnable() { public void run() { tunnelLoop(); } }, "mcp-tunnel");
-        tunnelThread.setDaemon(true); tunnelThread.start();
+        tunnels = new Tunnels(Tunnels.defaults(), port, "/mcp/" + token, new Tunnels.Listener() {
+            public void state(String state, String url, String detail, boolean verified) { emit(state, url, detail, verified); }
+        });
+        tunnels.start();
         JSObject r = new JSObject(); r.put("port", port); call.resolve(r);
-    }
-
-    @PluginMethod
-    public void ban(PluginCall call) {
-        String h = call.getString("provider", "");
-        if (h.length() > 0) banned.add(h);
-        closeSession();
-        call.resolve();
     }
 
     @PluginMethod
@@ -117,7 +104,7 @@ public class McpTunnelPlugin extends Plugin {
         try { getContext().stopService(new Intent(getContext(), McpService.class)); } catch (Throwable ignored) { }
         try { if (server != null) server.close(); } catch (Exception ignored) { }
         server = null;
-        closeSession();
+        if (tunnels != null) { tunnels.stop(); tunnels = null; }
         try { if (wake != null && wake.isHeld()) wake.release(); } catch (Throwable ignored) { }
         for (ArrayBlockingQueue<JSONObject> q : pending.values()) {
             try { JSONObject r = new JSONObject(); r.put("isError", true); r.put("content", new JSONArray("[{\"type\":\"text\",\"text\":\"Server stopped\"}]")); q.offer(r); } catch (Exception ignored) { }
@@ -148,9 +135,10 @@ public class McpTunnelPlugin extends Plugin {
         } catch (Exception e) { return new byte[0]; }
     }
 
-    private void emit(String state, String url, String detail) {
+    private void emit(String state, String url, String detail, boolean verified) {
         JSObject ev = new JSObject();
         ev.put("state", state); ev.put("url", url == null ? "" : url); ev.put("detail", detail == null ? "" : detail);
+        ev.put("verified", verified);
         lastState = ev;
         notifyListeners("state", ev);
     }
@@ -254,7 +242,7 @@ public class McpTunnelPlugin extends Plugin {
             JSONObject info = new JSONObject(); info.put("name", "BlenBonz"); info.put("title", "BlenBonz"); info.put("version", "1.1.0");
             if (host.length() > 0) { JSONObject ic = new JSONObject(); ic.put("src", "https://" + host + "/icon.png"); ic.put("mimeType", "image/png"); info.put("icons", new JSONArray().put(ic)); }
             r.put("serverInfo", info);
-            r.put("instructions", "BlenBonz is a Blender-like 3D editor on the user's phone. Z is up, units are meters, front view looks toward +Y. Work like a skilled Blender artist: 1) get_scene. 2) Plan proportions, then block out ALL parts with ONE batch call (never dozens of single calls). Use add_tube for organic forms (body, neck, tail, limbs, fingers, horns; vary radii per point), add_lathe for round objects, create_mesh or edit_mesh (extrude, inset, subdivide) for hard-surface detail, mirror_object for symmetry, add_modifier SUBSURF sparingly. 3) Give every part a color. 4) Add details: eyes, teeth, claws, panels, trims. 5) Check viewport_screenshot with view front, right and iso, fix floating or intersecting parts, then report briefly. Keep total faces under about 20000 so the phone stays smooth.");
+            r.put("instructions", "BlenBonz is a Blender-like 3D editor on the user's phone. Z is up, units are meters, front view looks toward +Y. Work like a skilled Blender artist: 1) get_scene. 2) Plan proportions, then block out ALL parts with ONE batch call (never dozens of single calls). Use add_tube for organic forms (body, neck, tail, limbs, fingers, horns; vary radii per point), add_lathe for round objects, create_mesh or edit_mesh (extrude, inset, subdivide) for hard-surface detail, mirror_object for symmetry, add_modifier SUBSURF sparingly. 3) Give every part a color. 4) Add details: eyes, teeth, claws, panels, trims. 5) Check viewport_screenshot with view front, right and iso, fix floating or intersecting parts, then report briefly. Keep total faces under about 20000 so the phone stays smooth. Characters, creatures, vehicles and machines MUST be rigged: model each moving part (head, jaw, thigh, shin, foot, upper arm, forearm, tail segments, wheels, doors) as a separate object, then set_joint each one to its parent with the pivot at the anatomical joint, then animate with rotation keys (loop 1..48) and play.");
             res.put("result", r);
         } else if (method.equals("ping")) res.put("result", new JSONObject());
         else if (method.equals("tools/list")) { JSONObject r = new JSONObject(); r.put("tools", new JSONArray(toolsJson)); res.put("result", r); }
@@ -270,82 +258,5 @@ public class McpTunnelPlugin extends Plugin {
             res.put("result", r);
         } else { JSONObject e = new JSONObject(); e.put("code", -32601); e.put("message", "Method not found: " + method); res.put("error", e); }
         return res;
-    }
-
-    // ---------------- Tunnel SSH otomatis ----------------
-    private void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) { } }
-
-    private void tunnelLoop() {
-        int fail = 0;
-        // {host, port, user, remotePort, auth, regexURL}
-        final String[][] providers = {
-            { "localhost.run", "22", "nokey", "80", "none", "https://(?!admin)[a-z0-9-]+\\.lhr\\.life" },
-            { "localhost.run", "443", "nokey", "80", "none", "https://(?!admin)[a-z0-9-]+\\.lhr\\.life" },
-            { "serveo.net", "22", "serveo", "80", "none", "https://[a-z0-9.-]+\\.(?:serveousercontent\\.com|serveo\\.net)" },
-            { "a.pinggy.io", "443", "free", "0", "pw", "https://[a-z0-9.-]+\\.pinggy\\.(?:link|io|online)" }
-        };
-        while (running) {
-            boolean ok = false; StringBuilder errs = new StringBuilder(); int tried = 0;
-            for (String[] p : providers) {
-                if (!running) break;
-                if (banned.contains(p[0])) continue;
-                tried++;
-                try {
-                    emit("connecting", "", p[0] + ":" + p[1]);
-                    String url = openTunnel(p);
-                    if (url != null) {
-                        ok = true; emit("online", url, p[0]);
-                        while (running && session != null && session.isConnected()) sleep(2000);
-                        emit("retry", "", "Tunnel closed, reconnecting");
-                    } else errs.append(p[0]).append(':').append(p[1]).append(" gave no URL | ");
-                } catch (Throwable e) { errs.append(p[0]).append(':').append(p[1]).append(' ').append(String.valueOf(e.getMessage())).append(" | "); }
-                closeSession();
-                if (ok) break;
-            }
-            if (!running) break;
-            if (tried == 0) { banned.clear(); emit("retry", "", "No tunnel provider passed the AI reachability check. Retrying all."); }
-            if (ok) fail = 0; else if (tried > 0) { fail++; emit("retry", "", errs.toString()); }
-            sleep(Math.min(30000L, 1500L * (fail + 1)));
-        }
-    }
-
-    private String openTunnel(String[] p) throws Exception {
-        JSch jsch = new JSch();
-        Session s = null; Exception last = null;
-        String[] pws = p[4].equals("pw") ? new String[] { "", "free" } : new String[] { null };
-        for (String pw : pws) {
-            try {
-                s = jsch.getSession(p[2], p[0], Integer.parseInt(p[1]));
-                s.setConfig("StrictHostKeyChecking", "no");
-                if (pw != null) { s.setPassword(pw); s.setConfig("PreferredAuthentications", "password"); }
-                s.setServerAliveInterval(25000); s.setServerAliveCountMax(3);
-                s.connect(15000);
-                last = null; break;
-            } catch (Exception e) { last = e; try { if (s != null) s.disconnect(); } catch (Throwable ignored) { } s = null; }
-        }
-        if (s == null) throw (last != null ? last : new Exception("connect failed"));
-        session = s;
-        s.setPortForwardingR(Integer.parseInt(p[3]), "127.0.0.1", port);
-        ChannelShell ch = (ChannelShell) s.openChannel("shell"); shell = ch;
-        final InputStream in = ch.getInputStream();
-        ch.connect(10000);
-        Pattern pat = Pattern.compile(p[5]);
-        StringBuilder sb = new StringBuilder(); long end = System.currentTimeMillis() + 25000; String url = null;
-        while (System.currentTimeMillis() < end && running && url == null) {
-            while (in.available() > 0) { int c = in.read(); if (c < 0) break; sb.append((char) c); }
-            Matcher m = pat.matcher(sb); if (m.find()) { url = m.group(); break; }
-            if (!s.isConnected()) break; sleep(200);
-        }
-        if (url != null) {
-            Thread drain = new Thread(new Runnable() { public void run() { try { while (in.read() >= 0) { /* buang output */ } } catch (Throwable ignored) { } } });
-            drain.setDaemon(true); drain.start();
-        }
-        return url;
-    }
-
-    private void closeSession() {
-        try { if (shell != null) shell.disconnect(); } catch (Throwable ignored) { }
-        try { if (session != null) session.disconnect(); } catch (Throwable ignored) { }
-        shell = null; session = null;
     }
 }

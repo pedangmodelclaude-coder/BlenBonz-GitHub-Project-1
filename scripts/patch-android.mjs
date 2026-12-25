@@ -20,7 +20,7 @@ function copyDir(a, b) {
 function addPerm(m, perm) { return m.includes(perm) ? m : m.replace('</manifest>', `    <uses-permission android:name="${perm}" />\n</manifest>`); }
 
 if (args.includes('--remove-native')) {
-  for (const f of ['McpTunnelPlugin.java', 'McpService.java', 'BBDevicePlugin.java']) { try { fs.unlinkSync(path.join(javaDir, f)); } catch (e) { /* sudah tidak ada */ } }
+  for (const f of ['McpTunnelPlugin.java', 'McpService.java', 'BBDevicePlugin.java', 'Tunnels.java']) { try { fs.unlinkSync(path.join(javaDir, f)); } catch (e) { /* sudah tidak ada */ } }
   if (fs.existsSync(manifest)) fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').replace(/\s*<service android:name="\.McpService"[\s\S]*?<\/service>/, ''));
   const orig = path.join(javaDir, 'MainActivity.java.orig');
   if (fs.existsSync(orig)) fs.copyFileSync(orig, path.join(javaDir, 'MainActivity.java'));
